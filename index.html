@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Workout">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Workout Tracker</title>
+<style>
+  :root {
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #0a0a0a;
+    color: #f2f2f2;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", Helvetica, Arial, sans-serif;
+    height: 100%;
+    overscroll-behavior-y: none;
+  }
+  #app {
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  header {
+    padding: 20px 20px 14px;
+    border-bottom: 1px solid #1f1f1f;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  header .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #ff6a1a;
+  }
+  header h1 {
+    font-size: 17px;
+    font-weight: 600;
+    margin: 0;
+    letter-spacing: -0.2px;
+  }
+  .tabs {
+    display: flex;
+    gap: 8px;
+    padding: 16px 20px 0;
+  }
+  .tab {
+    flex: 1;
+    padding: 10px 0;
+    border-radius: 10px;
+    text-align: center;
+    font-size: 14px;
+    font-weight: 600;
+    background: #161616;
+    color: #888;
+    border: none;
+  }
+  .tab.active {
+    background: #ff6a1a;
+    color: #0a0a0a;
+  }
+  main {
+    flex: 1;
+    padding: 18px 20px 32px;
+    overflow-y: auto;
+  }
+  .card {
+    background: #141414;
+    border-radius: 14px;
+    padding: 16px;
+  }
+  input {
+    width: 100%;
+    background: #1e1e1e;
+    border: none;
+    border-radius: 10px;
+    padding: 12px;
+    font-size: 15px;
+    color: #f2f2f2;
+    margin-bottom: 10px;
+    outline: none;
+  }
+  input::placeholder { color: #666; }
+  .row3 {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+  }
+  .row3 input { margin-bottom: 0; }
+  button.add {
+    width: 100%;
+    margin-top: 10px;
+    background: #ff6a1a;
+    color: #0a0a0a;
+    border: none;
+    border-radius: 10px;
+    padding: 13px;
+    font-size: 15px;
+    font-weight: 700;
+  }
+  button.add:active { opacity: 0.85; }
+  .empty {
+    text-align: center;
+    color: #666;
+    font-size: 14px;
+    padding-top: 48px;
+  }
+  .entry {
+    background: #141414;
+    border-radius: 12px;
+    padding: 13px 15px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  .entry .move {
+    font-size: 14.5px;
+    font-weight: 600;
+  }
+  .entry .detail {
+    font-size: 12.5px;
+    color: #777;
+    margin-top: 2px;
+  }
+  .entry .desc {
+    font-size: 12.5px;
+    color: #999;
+    margin-top: 4px;
+    font-style: italic;
+  }
+  .entry button {
+    background: none;
+    border: none;
+    color: #444;
+    font-size: 18px;
+    padding: 4px 8px;
+  }
+  .day-label {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #666;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin: 18px 0 8px;
+  }
+  .day-label:first-child { margin-top: 0; }
+  .search-wrap {
+    position: relative;
+    margin-bottom: 16px;
+  }
+  .search-wrap input {
+    margin-bottom: 0;
+    padding-left: 14px;
+  }
+  .search-wrap .clear {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    color: #555;
+    font-size: 16px;
+    padding: 4px 6px;
+  }
+  .no-results {
+    text-align: center;
+    color: #666;
+    font-size: 14px;
+    padding-top: 32px;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="dot"></div>
+    <h1>Workout Tracker</h1>
+  </header>
+  <div class="tabs">
+    <button class="tab active" id="tabLog">Log</button>
+    <button class="tab" id="tabHistory">History</button>
+  </div>
+  <main id="main"></main>
+</div>
+
+<script>
+  const STORAGE_KEY = "workout-tracker-entries";
+  let entries = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+  let view = "log";
+  let searchQuery = "";
+
+  function save() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+  }
+
+  function fmtDate(iso) {
+    const d = new Date(iso);
+    return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  }
+
+  function entryHTML(e) {
+    return `
+      <div class="entry">
+        <div>
+          <div class="move">${e.movement}</div>
+          <div class="detail">${e.sets} × ${e.reps} @ ${e.weight}kg</div>
+          ${e.description ? `<div class="desc">${escapeHTML(e.description)}</div>` : ''}
+        </div>
+        <button onclick="deleteEntry('${e.id}')">✕</button>
+      </div>
+    `;
+  }
+
+  function escapeHTML(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  function deleteEntry(id) {
+    entries = entries.filter(e => e.id !== id);
+    save();
+    render();
+  }
+  window.deleteEntry = deleteEntry;
+
+  function addEntry() {
+    const movement = document.getElementById("inpMovement").value.trim();
+    const sets = document.getElementById("inpSets").value;
+    const reps = document.getElementById("inpReps").value;
+    const weight = document.getElementById("inpWeight").value;
+    const description = document.getElementById("inpDesc").value.trim();
+    if (!movement || !sets || !reps || !weight) return;
+    entries.unshift({
+      id: Date.now().toString(),
+      movement, sets: Number(sets), reps: Number(reps), weight: Number(weight),
+      description,
+      date: new Date().toISOString()
+    });
+    save();
+    render();
+  }
+  window.addEntry = addEntry;
+
+  function renderLog() {
+    const recent = entries.slice(0, 8).map(entryHTML).join("");
+    return `
+      <div class="card">
+        <input id="inpMovement" placeholder="Movement (e.g. Bench Press)">
+        <div class="row3">
+          <input id="inpSets" placeholder="Sets" inputmode="numeric">
+          <input id="inpReps" placeholder="Reps" inputmode="numeric">
+          <input id="inpWeight" placeholder="kg" inputmode="decimal">
+        </div>
+        <input id="inpDesc" placeholder="Notes (optional) — e.g. felt heavy, paused reps" style="margin-top:10px;">
+        <button class="add" onclick="addEntry()">+ Add Set</button>
+      </div>
+      <div style="margin-top:18px;">
+        ${entries.length === 0 ? '<div class="empty">No entries yet. Log your first set above.</div>' : recent}
+      </div>
+    `;
+  }
+
+  function renderHistory() {
+    if (entries.length === 0) {
+      return '<div class="empty">No history yet</div>';
+    }
+
+    const searchBox = `
+      <div class="search-wrap">
+        <input id="inpSearch" placeholder="Search movements..." value="${searchQuery.replace(/"/g, '&quot;')}" oninput="onSearch(this.value)">
+        ${searchQuery ? '<button class="clear" onclick="clearSearch()">✕</button>' : ''}
+      </div>
+    `;
+
+    const q = searchQuery.trim().toLowerCase();
+    const filtered = q
+      ? entries.filter(e =>
+          e.movement.toLowerCase().includes(q) ||
+          (e.description && e.description.toLowerCase().includes(q))
+        )
+      : entries;
+
+    if (filtered.length === 0) {
+      return searchBox + '<div class="no-results">No lifts matching "' + searchQuery + '"</div>';
+    }
+
+    const groups = {};
+    filtered.forEach(e => {
+      const key = fmtDate(e.date);
+      groups[key] = groups[key] || [];
+      groups[key].push(e);
+    });
+    const list = Object.entries(groups).map(([date, items]) => `
+      <div class="day-label">${date}</div>
+      ${items.map(entryHTML).join("")}
+    `).join("");
+
+    return searchBox + list;
+  }
+
+  function onSearch(value) {
+    searchQuery = value;
+    render();
+    // restore focus and cursor position after re-render
+    const inp = document.getElementById("inpSearch");
+    if (inp) {
+      inp.focus();
+      inp.setSelectionRange(inp.value.length, inp.value.length);
+    }
+  }
+  window.onSearch = onSearch;
+
+  function clearSearch() {
+    searchQuery = "";
+    render();
+  }
+  window.clearSearch = clearSearch;
+
+  function render() {
+    document.getElementById("main").innerHTML = view === "log" ? renderLog() : renderHistory();
+  }
+
+  document.getElementById("tabLog").onclick = () => {
+    view = "log";
+    document.getElementById("tabLog").classList.add("active");
+    document.getElementById("tabHistory").classList.remove("active");
+    render();
+  };
+  document.getElementById("tabHistory").onclick = () => {
+    view = "history";
+    document.getElementById("tabHistory").classList.add("active");
+    document.getElementById("tabLog").classList.remove("active");
+    render();
+  };
+
+  render();
+</script>
+</body>
+</html>
